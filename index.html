@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SIMFAS — Pertamina HSSE</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --red:#E4002B;--navy:#0D1B2A;--navy2:#132336;--navy3:#1A2D45;--navy4:#1E3554;
+  --accent:#F5A623;--text:#EDF2F7;--muted:#8FA4BC;--border:rgba(255,255,255,.07);
+  --card:rgba(255,255,255,.04);--safe:#22C55E;--warn:#F59E0B;--crit:#EF4444;
+  --r:10px;--rr:14px
+}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--navy);color:var(--text);font-size:13px}
+::selection{background:rgba(228,0,43,.35)}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:3px}
+
+/* SPLASH */
+#splash{position:fixed;inset:0;z-index:999;background:var(--navy);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;transition:opacity .5s}
+#splash.out{opacity:0;pointer-events:none}
+.splash-logo{display:flex;align-items:center;gap:16px}
+.splash-name{font-size:32px;font-weight:700;letter-spacing:.04em;color:#fff}
+.splash-name span{color:var(--red)}
+.splash-sub{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.14em}
+.loader{width:180px;height:3px;background:rgba(255,255,255,.08);border-radius:2px;overflow:hidden;margin-top:8px}
+.loader-fill{height:100%;width:0%;background:var(--red);border-radius:2px;transition:width .05s linear}
+.splash-label{font-size:11px;color:var(--muted)}
+
+/* LAYOUT */
+.app{display:grid;grid-template-columns:220px 1fr;grid-template-rows:56px 1fr;height:100vh;overflow:hidden}
+
+/* SIDEBAR */
+.sidebar{grid-row:1/-1;background:var(--navy2);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto}
+.brand{padding:18px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;flex-shrink:0}
+.brand-svg{width:38px;height:38px}
+.brand-info .bname{font-size:15px;font-weight:700;letter-spacing:.03em;color:#fff}
+.brand-info .bsub{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:1px}
+.nav{flex:1;padding:14px 10px}
+.nlabel{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);padding:12px 8px 5px;opacity:.6}
+.ni{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer;color:var(--muted);transition:all .15s;margin-bottom:1px;font-size:12.5px;user-select:none}
+.ni svg{width:15px;height:15px;flex-shrink:0;stroke:currentColor;stroke-width:1.8;fill:none}
+.ni:hover{background:var(--card);color:var(--text)}
+.ni.on{background:rgba(228,0,43,.14);color:#fff}
+.ni.on svg{stroke:var(--red)}
+.nbadge{margin-left:auto;background:var(--red);color:#fff;font-size:10px;padding:1px 6px;border-radius:10px;font-weight:700}
+.sep{height:1px;background:var(--border);margin:10px 10px}
+.sidebar-foot{padding:14px 16px;border-top:1px solid var(--border);flex-shrink:0}
+.sf-title{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:8px;opacity:.6}
+.sf-row{display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:12px}
+.sf-row span:first-child{color:var(--muted)}
+.c-s{color:var(--safe);font-weight:600}
+.c-w{color:var(--warn);font-weight:600}
+.c-c{color:var(--crit);font-weight:600}
+
+/* TOPBAR */
+.topbar{background:var(--navy2);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 24px;gap:16px;flex-shrink:0}
+.topbar-title{font-size:15px;font-weight:500;color:#fff;flex:1}
+.live-pill{display:flex;align-items:center;gap:6px;background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.2);padding:4px 10px;border-radius:20px;font-size:11px;color:var(--safe);font-weight:500}
+.pulse{width:6px;height:6px;border-radius:50%;background:var(--safe);animation:blink 2s ease infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+#clk{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.user-av{width:30px;height:30px;border-radius:50%;background:rgba(228,0,43,.2);border:1px solid rgba(228,0,43,.35);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--red)}
+
+/* CONTENT */
+.content{overflow-y:auto;padding:22px;display:flex;flex-direction:column;gap:18px}
+.page{display:none;flex-direction:column;gap:18px}
+.page.on{display:flex}
+
+/* METRICS GRID */
+.mtr{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.mc{background:var(--navy3);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px;position:relative;overflow:hidden;transition:transform .15s}
+.mc:hover{transform:translateY(-1px)}
+.mc::before{content:'';position:absolute;inset:0 0 auto 0;height:3px;border-radius:var(--r) var(--r) 0 0}
+.mc.ok::before{background:var(--safe)}.mc.info::before{background:#3B82F6}.mc.warn::before{background:var(--warn)}.mc.crit::before{background:var(--crit)}
+.mc-lbl{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px}
+.mc-val{font-size:28px;font-weight:700;color:#fff;line-height:1}
+.mc-sub{font-size:11px;color:var(--muted);margin-top:5px}
+
+/* CARDS */
+.card{background:var(--navy3);border:1px solid var(--border);border-radius:var(--r);padding:18px}
+.ch{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.ct{font-size:13px;font-weight:500;color:#fff}
+.cbg{font-size:10px;padding:3px 8px;border-radius:6px}
+.cbg.ok{background:rgba(34,197,94,.12);color:#86efac}
+.cbg.warn{background:rgba(245,158,11,.12);color:#fcd34d}
+.cbg.crit{background:rgba(239,68,68,.12);color:#fca5a5}
+.cbg.info{background:rgba(59,130,246,.12);color:#93c5fd}
+.chw{position:relative;height:180px}
+.chw-lg{position:relative;height:220px}
+.r2{display:grid;grid-template-columns:1.3fr 1fr;gap:14px}
+.r3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+
+/* DRIVER ROWS */
+.drow{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer;transition:all .1s;border:1px solid transparent;margin-bottom:4px}
+.drow:hover{background:rgba(255,255,255,.04)}
+.drow.sel{background:rgba(228,0,43,.08);border-color:rgba(228,0,43,.25)}
+.av{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0}
+.av-s{background:rgba(34,197,94,.18);color:#86efac}
+.av-w{background:rgba(245,158,11,.18);color:#fcd34d}
+.av-c{background:rgba(239,68,68,.18);color:#fca5a5}
+.dn{font-size:12.5px;font-weight:500;color:#fff}
+.dr{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-wrap{width:68px;flex-shrink:0}
+.sb-val{font-size:12px;font-weight:600;margin-bottom:3px}
+.sb-t{height:4px;background:rgba(255,255,255,.1);border-radius:2px;overflow:hidden}
+.sb-f{height:100%;border-radius:2px;transition:width .4s}
+.chip{font-size:10px;padding:2px 7px;border-radius:5px;font-weight:500;flex-shrink:0;white-space:nowrap}
+.chip-s{background:rgba(34,197,94,.15);color:#86efac}
+.chip-w{background:rgba(245,158,11,.15);color:#fcd34d}
+.chip-c{background:rgba(239,68,68,.15);color:#fca5a5}
+
+/* DETAIL */
+.det-wrap{display:flex;flex-direction:column;gap:12px}
+.det-top{display:flex;align-items:center;gap:14px;padding:14px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:8px}
+.vitals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.vit{background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center}
+.vit-v{font-size:20px;font-weight:700;color:#fff}
+.vit-u{font-size:10px;color:var(--muted)}
+.vit-l{font-size:10px;color:var(--muted);margin-top:3px}
+.prog-row{padding:4px 0}
+.prog-lbl{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:5px}
+.prog-t{height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden}
+.prog-f{height:100%;background:#3B82F6;border-radius:3px;transition:width .4s}
+.alert-box{padding:10px 12px;border-radius:7px;font-size:11.5px;line-height:1.65}
+
+/* ALERTS */
+.ai{display:flex;gap:10px;padding:10px 12px;border-radius:8px;margin-bottom:8px;border:1px solid transparent;transition:background .1s}
+.ai:hover{filter:brightness(1.05)}
+.ai.c{background:rgba(239,68,68,.07);border-color:rgba(239,68,68,.2)}
+.ai.w{background:rgba(245,158,11,.07);border-color:rgba(245,158,11,.2)}
+.ai.i{background:rgba(59,130,246,.07);border-color:rgba(59,130,246,.2)}
+.ai-d{width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-top:5px}
+.ai-d.c{background:var(--crit)}.ai-d.w{background:var(--warn)}.ai-d.i{background:#3B82F6}
+.ai-txt{font-size:12px;color:var(--text);line-height:1.55}
+.ai-time{font-size:10.5px;color:var(--muted);margin-top:2px}
+
+/* TABS */
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--border);margin-bottom:14px}
+.tab{padding:7px 14px;font-size:12px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .15s}
+.tab:hover{color:var(--text)}
+.tab.on{color:var(--red);border-bottom-color:var(--red)}
+
+/* ROUTE */
+.ri{padding:11px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;cursor:pointer;transition:all .15s}
+.ri:hover{border-color:rgba(228,0,43,.3);background:rgba(228,0,43,.04)}
+.ri.on{border-color:rgba(228,0,43,.5);background:rgba(228,0,43,.08)}
+.ri-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.ri-n{font-size:12.5px;font-weight:500;color:#fff}
+.ri-d{font-size:11px;color:var(--muted);margin-bottom:4px}
+.ri-note{font-size:11px}
+.map-box{background:var(--navy);border:1px solid var(--border);border-radius:8px;overflow:hidden;min-height:220px}
+
+/* SWOT */
+.swot{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sw-card{border-radius:8px;padding:14px;border:1px solid}
+.sw-title{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;margin-bottom:9px}
+.sw-body{font-size:12px;line-height:1.85}
+
+/* LEGEND */
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}
+.leg{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)}
+.leg-sq{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.leg-line{flex-shrink:0}
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="splash-logo">
+    <svg width="52" height="52" viewBox="0 0 52 52">
+      <circle cx="26" cy="26" r="26" fill="#E4002B"/>
+      <polygon points="26,8 38,34 14,34" fill="none" stroke="white" stroke-width="3" stroke-linejoin="round"/>
+      <line x1="19" y1="27" x2="33" y2="27" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="26" cy="40" r="4" fill="white"/>
+    </svg>
+    <div>
+      <div class="splash-name"><span>SIM</span>FAS</div>
+    </div>
+  </div>
+  <div class="splash-sub">Smart Integrated Monitoring System for Fatigue and Safety</div>
+  <div class="loader"><div class="loader-fill" id="lfill"></div></div>
+  <div class="splash-label" id="slbl">Menginisialisasi sistem...</div>
+</div>
+
+<!-- APP -->
+<div class="app" id="approot" style="opacity:0;transition:opacity .4s">
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar">
+    <div class="brand">
+      <svg class="brand-svg" viewBox="0 0 38 38">
+        <rect width="38" height="38" rx="10" fill="#E4002B"/>
+        <polygon points="19,6 30,28 8,28" fill="none" stroke="white" stroke-width="2.5" stroke-linejoin="round"/>
+        <line x1="13" y1="22" x2="25" y2="22" stroke="white" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="19" cy="33" r="3" fill="white"/>
+      </svg>
+      <div class="brand-info">
+        <div class="bname">SIMFAS</div>
+        <div class="bsub">Pertamina HSSE</div>
+      </div>
+    </div>
+    <div class="nav">
+      <div class="nlabel">Menu Utama</div>
+      <div class="ni on" onclick="goPage('dashboard',this,'Dashboard Overview')">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        Dashboard
+      </div>
+      <div class="ni" onclick="goPage('monitor',this,'Monitoring Pengemudi')">
+        <svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        Monitoring
+      </div>
+      <div class="ni" onclick="goPage('alerts',this,'Notifikasi & Alert')">
+        <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+        Notifikasi <span class="nbadge">4</span>
+      </div>
+      <div class="ni" onclick="goPage('routes',this,'Rute Distribusi')">
+        <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="3"/><circle cx="19" cy="5" r="3"/><circle cx="19" cy="19" r="3"/><path d="M8 12h4M19 8v8"/></svg>
+        Rute Distribusi
+      </div>
+      <div class="sep"></div>
+      <div class="nlabel">Laporan</div>
+      <div class="ni" onclick="goPage('analytics',this,'Analitik & Proyeksi')">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        Analitik
+      </div>
+      <div class="ni" onclick="goPage('about',this,'Tentang SIMFAS')">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        Tentang
+      </div>
+    </div>
+    <div class="sidebar-foot">
+      <div class="sf-title">Status Armada</div>
+      <div class="sf-row"><span>Unit Aktif</span><span class="c-s">16 unit</span></div>
+      <div class="sf-row"><span>Waspada</span><span class="c-w">3 unit</span></div>
+      <div class="sf-row"><span>Kritis</span><span class="c-c">1 unit</span></div>
+    </div>
+  </nav>
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <span class="topbar-title" id="ptitle">Dashboard Overview</span>
+    <div class="live-pill"><div class="pulse"></div>Live</div>
+    <span id="clk"></span>
+    <div class="user-av">HSE</div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- DASHBOARD -->
+    <div class="page on" id="pg-dashboard">
+      <div class="mtr">
+        <div class="mc ok"><div class="mc-lbl">Unit Aktif</div><div class="mc-val" id="mv-act">16</div><div class="mc-sub">dari 20 unit terdaftar</div></div>
+        <div class="mc info"><div class="mc-lbl">Rata-rata Fatigue</div><div class="mc-val" id="mv-avg">38</div><div class="mc-sub">seluruh armada aktif</div></div>
+        <div class="mc warn"><div class="mc-lbl">Zona Waspada</div><div class="mc-val">3</div><div class="mc-sub">score 50 – 84</div></div>
+        <div class="mc crit"><div class="mc-lbl">Zona Kritis</div><div class="mc-val">1</div><div class="mc-sub">score ≥ 85 — intervensi aktif</div></div>
+      </div>
+      <div class="r2">
+        <div class="card">
+          <div class="ch"><span class="ct">Tren Fatigue Score — 60 menit terakhir</span><span class="cbg ok">Live</span></div>
+          <div class="chw-lg"><canvas id="cTrend"></canvas></div>
+          <div class="legend" id="legTrend"></div>
+        </div>
+        <div class="card">
+          <div class="ch"><span class="ct">Distribusi Status Armada</span></div>
+          <div style="position:relative;height:160px"><canvas id="cDist"></canvas></div>
+          <div class="legend" id="legDist" style="justify-content:center"></div>
+        </div>
+      </div>
+      <div class="r2">
+        <div class="card">
+          <div class="ch"><span class="ct">Status Armada Real-Time</span></div>
+          <div id="dl-dash"></div>
+        </div>
+        <div class="card">
+          <div class="ch"><span class="ct">Notifikasi Terkini</span></div>
+          <div id="al-dash"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MONITOR -->
+    <div class="page" id="pg-monitor">
+      <div style="display:grid;grid-template-columns:1.1fr 1fr;gap:14px">
+        <div class="card">
+          <div class="ch"><span class="ct">Daftar Pengemudi Aktif</span><span class="cbg info">8 online</span></div>
+          <div id="dl-mon"></div>
+        </div>
+        <div class="card" id="det-card">
+          <div class="ch"><span class="ct">Detail Pengemudi</span></div>
+          <div id="det-body" style="color:var(--muted);font-size:12px;text-align:center;padding:40px 20px;line-height:1.7">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:.4;margin-bottom:10px"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <div>Pilih pengemudi untuk melihat</div><div>detail biometrik real-time</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">Tren Fatigue Harian per Pengemudi</span></div>
+        <div class="chw-lg"><canvas id="cBio"></canvas></div>
+      </div>
+    </div>
+
+    <!-- ALERTS -->
+    <div class="page" id="pg-alerts">
+      <div class="card">
+        <div class="tabs">
+          <div class="tab on" onclick="ftab('all',this)">Semua (8)</div>
+          <div class="tab" onclick="ftab('c',this)">Kritis (3)</div>
+          <div class="tab" onclick="ftab('w',this)">Waspada (3)</div>
+          <div class="tab" onclick="ftab('i',this)">Informasi (2)</div>
+        </div>
+        <div id="al-full"></div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">Riwayat Alert — 7 Hari Terakhir</span></div>
+        <div class="chw"><canvas id="cAlert"></canvas></div>
+      </div>
+    </div>
+
+    <!-- ROUTES -->
+    <div class="page" id="pg-routes">
+      <div class="r2">
+        <div class="card">
+          <div class="ch"><span class="ct">Rute Distribusi Aktif</span></div>
+          <div id="rl"></div>
+        </div>
+        <div class="card">
+          <div class="ch"><span class="ct">Peta Distribusi (Skema AI)</span></div>
+          <div class="map-box">
+            <svg width="100%" height="220" viewBox="0 0 380 220" style="display:block">
+              <defs>
+                <radialGradient id="bg" cx="50%" cy="50%"><stop offset="0%" stop-color="#1A3554"/><stop offset="100%" stop-color="#0D1B2A"/></radialGradient>
+                <filter id="glow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              </defs>
+              <rect width="380" height="220" fill="url(#bg)"/>
+              <ellipse cx="190" cy="110" rx="155" ry="85" fill="none" stroke="rgba(59,130,246,.1)" stroke-width="1"/>
+              <ellipse cx="190" cy="110" rx="105" ry="58" fill="none" stroke="rgba(59,130,246,.07)" stroke-width="1"/>
+              <!-- Routes -->
+              <path d="M70 105 Q185 55 295 72" stroke="#22C55E" stroke-width="2" fill="none" opacity=".8"/>
+              <path d="M70 108 Q190 158 308 150" stroke="#22C55E" stroke-width="2" fill="none" opacity=".8"/>
+              <path d="M70 100 Q170 48 266 42" stroke="#F59E0B" stroke-width="2" fill="none" stroke-dasharray="5 4" opacity=".85"/>
+              <path d="M68 110 Q98 162 127 160" stroke="#22C55E" stroke-width="2" fill="none" opacity=".8"/>
+              <!-- Rest Areas -->
+              <circle cx="178" cy="80" r="5" fill="#3B82F6" opacity=".9" filter="url(#glow)"/>
+              <text x="178" y="70" text-anchor="middle" font-size="8.5" fill="#93c5fd">Rest Area</text>
+              <circle cx="186" cy="133" r="5" fill="#3B82F6" opacity=".9" filter="url(#glow)"/>
+              <text x="186" y="147" text-anchor="middle" font-size="8.5" fill="#93c5fd">Rest Area</text>
+              <!-- SPBU nodes -->
+              <circle cx="296" cy="73" r="8" fill="#22C55E" opacity=".9" filter="url(#glow)"/>
+              <circle cx="296" cy="73" r="3.5" fill="white"/>
+              <text x="296" y="60" text-anchor="middle" font-size="8.5" fill="#86efac">SPBU Bekasi</text>
+              <circle cx="308" cy="150" r="8" fill="#22C55E" opacity=".9" filter="url(#glow)"/>
+              <circle cx="308" cy="150" r="3.5" fill="white"/>
+              <text x="308" y="167" text-anchor="middle" font-size="8.5" fill="#86efac">SPBU Karawang</text>
+              <circle cx="267" cy="43" r="8" fill="#F59E0B" opacity=".9" filter="url(#glow)"/>
+              <circle cx="267" cy="43" r="3.5" fill="white"/>
+              <text x="267" y="31" text-anchor="middle" font-size="8.5" fill="#fcd34d">SPBU Cikampek</text>
+              <circle cx="127" cy="160" r="8" fill="#22C55E" opacity=".9" filter="url(#glow)"/>
+              <circle cx="127" cy="160" r="3.5" fill="white"/>
+              <text x="127" y="175" text-anchor="middle" font-size="8.5" fill="#86efac">SPBU Bogor</text>
+              <!-- Depot -->
+              <circle cx="60" cy="105" r="12" fill="#E4002B" filter="url(#glow)"/>
+              <circle cx="60" cy="105" r="5" fill="white"/>
+              <text x="60" y="91" text-anchor="middle" font-size="8.5" fill="#fca5a5">Depot</text>
+              <text x="60" y="82" text-anchor="middle" font-size="8.5" fill="#fca5a5">Plumpang</text>
+            </svg>
+          </div>
+          <div class="legend" style="margin-top:10px">
+            <span class="leg"><span class="leg-sq" style="background:#E4002B"></span>Depot Utama</span>
+            <span class="leg"><span class="leg-sq" style="background:#22C55E"></span>Rute aman</span>
+            <span class="leg"><span class="leg-sq" style="background:#F59E0B"></span>Rute waspada</span>
+            <span class="leg"><span class="leg-sq" style="background:#3B82F6"></span>Rest Area</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ANALYTICS -->
+    <div class="page" id="pg-analytics">
+      <div class="mtr">
+        <div class="mc ok"><div class="mc-lbl">Penghematan BBM</div><div class="mc-val">15%</div><div class="mc-sub">via optimasi rute AI</div></div>
+        <div class="mc ok"><div class="mc-lbl">Reduksi Emisi CO₂</div><div class="mc-val">20%</div><div class="mc-sub">dibanding baseline</div></div>
+        <div class="mc ok"><div class="mc-lbl">Penurunan Insiden</div><div class="mc-val">65%</div><div class="mc-sub">proyeksi 12 bulan</div></div>
+        <div class="mc ok"><div class="mc-lbl">Kepatuhan Istirahat</div><div class="mc-val">91%</div><div class="mc-sub">naik dari 45%</div></div>
+      </div>
+      <div class="r2">
+        <div class="card">
+          <div class="ch"><span class="ct">Proyeksi Dampak Implementasi SIMFAS</span></div>
+          <div style="height:200px;position:relative"><canvas id="cImpact"></canvas></div>
+          <div class="legend" id="legImpact"></div>
+        </div>
+        <div class="card">
+          <div class="ch"><span class="ct">Simulasi Fatigue Score — 12 Bulan</span></div>
+          <div style="height:200px;position:relative"><canvas id="cSim"></canvas></div>
+          <div class="legend" id="legSim"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">Analisis SWOT — Kesiapan Implementasi SIMFAS</span></div>
+        <div class="swot">
+          <div class="sw-card" style="background:rgba(34,197,94,.06);border-color:rgba(34,197,94,.2)">
+            <div class="sw-title" style="color:#86efac">Kekuatan (Strength)</div>
+            <div class="sw-body">• Deteksi fatigue real-time multi-sensor<br>• Respons otomatis &lt;30 detik<br>• Integrasi penuh sistem logistik<br>• Federated learning — akurasi terus meningkat</div>
+          </div>
+          <div class="sw-card" style="background:rgba(245,158,11,.06);border-color:rgba(245,158,11,.2)">
+            <div class="sw-title" style="color:#fcd34d">Kelemahan (Weakness)</div>
+            <div class="sw-body">• Investasi awal perangkat IoT tinggi<br>• Membutuhkan infrastruktur 4G/5G stabil<br>• Kurva adaptasi pengemudi senior</div>
+          </div>
+          <div class="sw-card" style="background:rgba(59,130,246,.06);border-color:rgba(59,130,246,.2)">
+            <div class="sw-title" style="color:#93c5fd">Peluang (Opportunity)</div>
+            <div class="sw-body">• Regulasi K3 migas makin ketat<br>• Perkembangan pesat ekosistem AI & IoT<br>• Target dekarbonisasi Pertamina 2030<br>• ESG reporting korporat</div>
+          </div>
+          <div class="sw-card" style="background:rgba(239,68,68,.06);border-color:rgba(239,68,68,.2)">
+            <div class="sw-title" style="color:#fca5a5">Ancaman (Threat)</div>
+            <div class="sw-body">• Resistensi perubahan pengemudi senior<br>• Risiko keamanan siber data biometrik<br>• Ketergantungan vendor teknologi</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ABOUT -->
+    <div class="page" id="pg-about">
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:20px;padding:10px 0 20px">
+          <svg width="64" height="64" viewBox="0 0 64 64">
+            <rect width="64" height="64" rx="16" fill="#E4002B"/>
+            <polygon points="32,10 50,46 14,46" fill="none" stroke="white" stroke-width="3.5" stroke-linejoin="round"/>
+            <line x1="22" y1="37" x2="42" y2="37" stroke="white" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="32" cy="54" r="5" fill="white"/>
+          </svg>
+          <div>
+            <div style="font-size:22px;font-weight:700;color:#fff">SIMFAS</div>
+            <div style="font-size:13px;color:var(--muted);margin-top:4px">Smart Integrated Monitoring System for Fatigue and Safety</div>
+            <div style="margin-top:10px;display:flex;gap:8px">
+              <span class="cbg ok">v1.0.0</span>
+              <span class="cbg info">Pertamina HSSE</span>
+              <span class="cbg warn">Prototipe KTI</span>
+            </div>
+          </div>
+        </div>
+        <div style="height:1px;background:var(--border);margin-bottom:20px"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+          <div>
+            <div style="font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px">Tentang Sistem</div>
+            <p style="font-size:13px;line-height:1.75;color:var(--text)">SIMFAS adalah ekosistem platform digital terintegrasi yang dirancang khusus untuk mengatasi permasalahan kelelahan pengemudi dan meningkatkan standar keselamatan pada distribusi Bahan Bakar Minyak (BBM) PT Pertamina (Persero).</p>
+            <p style="font-size:13px;line-height:1.75;color:var(--text);margin-top:10px">Sistem ini mengintegrasikan Kecerdasan Buatan (AI), Internet of Things (IoT), sensor biometrik wearable, dan dashboard analitik real-time dalam satu arsitektur 4-Layer yang kohesif.</p>
+          </div>
+          <div>
+            <div style="font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px">Teknologi</div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div style="display:flex;justify-content:space-between;padding:8px 12px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:7px">
+                <span style="font-size:12px;color:var(--muted)">AI Engine</span>
+                <span style="font-size:12px;color:var(--text)">CNN/YOLO + ML Fatigue</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;padding:8px 12px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:7px">
+                <span style="font-size:12px;color:var(--muted)">Sensor IoT</span>
+                <span style="font-size:12px;color:var(--text)">PPG, Akselerometer, IR Cam</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;padding:8px 12px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:7px">
+                <span style="font-size:12px;color:var(--muted)">Konektivitas</span>
+                <span style="font-size:12px;color:var(--text)">4G/5G + LoRa Edge</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;padding:8px 12px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:7px">
+                <span style="font-size:12px;color:var(--muted)">Respons Insiden</span>
+                <span style="font-size:12px;color:var(--safe)">< 30 detik otomatis</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:20px;padding:14px;background:rgba(228,0,43,.07);border:1px solid rgba(228,0,43,.2);border-radius:8px;font-size:12px;color:var(--text);line-height:1.7">
+          <strong style="color:#fca5a5">Karya Tulis Ilmiah</strong> — HSSE Innovation Challenge 2026, Pertamina HSE Training Center.<br>
+          Tema: <em>HSSE Innovation for a Safe, Smart, and Sustainable Energy Future</em>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /app -->
+
+<script>
+// ── DATA ─────────────────────────────────────────────────────────────────────
+const DR=[
+  {id:1,init:'AS',name:'Ahmad S.',route:'Depot → SPBU Bekasi',score:65,hr:88,spo2:97,hrv:32,status:'w',km:18,total:48},
+  {id:2,init:'BP',name:'Budi P.',route:'Depot → SPBU Karawang',score:32,hr:72,spo2:99,hrv:55,status:'s',km:42,total:62},
+  {id:3,init:'CR',name:'Cahya R.',route:'Depot → SPBU Cikampek',score:87,hr:98,spo2:95,hrv:22,status:'c',km:5,total:75},
+  {id:4,init:'DH',name:'Deni H.',route:'Depot → SPBU Cikarang',score:45,hr:76,spo2:98,hrv:48,status:'s',km:30,total:55},
+  {id:5,init:'EW',name:'Eko W.',route:'Depot → SPBU Tangerang',score:29,hr:70,spo2:99,hrv:60,status:'s',km:10,total:35},
+  {id:6,init:'FM',name:'Fajar M.',route:'Depot → SPBU Bogor',score:71,hr:92,spo2:96,hrv:28,status:'w',km:22,total:58},
+  {id:7,init:'GS',name:'Gunawan S.',route:'Depot → SPBU Depok',score:38,hr:74,spo2:98,hrv:52,status:'s',km:15,total:40},
+  {id:8,init:'HP',name:'Hendra P.',route:'Depot → SPBU Serpong',score:55,hr:85,spo2:97,hrv:35,status:'w',km:8,total:32},
+];
+const ALS=[
+  {t:'c',msg:'Cahya R. — Fatigue Score 87. Protokol darurat aktif. TBK-4721 diperintahkan berhenti.',time:'2 mnt lalu'},
+  {t:'c',msg:'Ahmad S. — Score memasuki zona waspada (65). Notifikasi terkirim ke supervisor regional.',time:'8 mnt lalu'},
+  {t:'c',msg:'Fajar M. — Score 71, deviasi jalur 3× dalam 5 menit. Buzzer aktif.',time:'15 mnt lalu'},
+  {t:'w',msg:'Hendra P. — Score 55, mendekati zona waspada. Rekomendasi istirahat ditampilkan.',time:'22 mnt lalu'},
+  {t:'w',msg:'Ahmad S. — Durasi 3j45m. Rekomendasi istirahat dikirim ke navigator.',time:'35 mnt lalu'},
+  {t:'w',msg:'Fajar M. — HRV turun ke 28ms, indikasi stres fisiologis meningkat.',time:'47 mnt lalu'},
+  {t:'i',msg:'Rute Ahmad S. diperbarui AI: menghindari kemacetan Tol Cikampek KM 31.',time:'1 j lalu'},
+  {t:'i',msg:'Budi P. menyelesaikan perjalanan. Laporan otomatis tersimpan.',time:'1j 15m lalu'},
+];
+const ROUTES=[
+  {name:'Depot → SPBU Bekasi',dist:'48 km',dur:'1j 20m',driver:'Ahmad S.',score:65,risk:'w',note:'Rekomendasi istirahat di Rest Area KM 22'},
+  {name:'Depot → SPBU Karawang',dist:'62 km',dur:'1j 45m',driver:'Budi P.',score:32,risk:'s',note:'Kondisi optimal, perjalanan dilanjutkan'},
+  {name:'Depot → SPBU Cikampek',dist:'75 km',dur:'2j 10m',driver:'Cahya R.',score:87,risk:'c',note:'DITAHAN — penggantian pengemudi diperlukan'},
+  {name:'Depot → SPBU Bogor',dist:'55 km',dur:'1j 30m',driver:'Fajar M.',score:71,risk:'w',note:'Score tinggi, supervisor dinotifikasi'},
+];
+
+// ── HELPERS ──────────────────────────────────────────────────────────────────
+const SC=s=>s>=85?'#EF4444':s>=50?'#F59E0B':'#22C55E';
+const avC=s=>s==='c'?'av-c':s==='w'?'av-w':'av-s';
+const cC=s=>s==='c'?'chip-c':s==='w'?'chip-w':'chip-s';
+const cL=s=>s==='c'?'Kritis':s==='w'?'Waspada':'Aman';
+
+function drow(d,onClick){
+  const el=document.createElement('div');
+  el.className='drow';el.id='dr-'+d.id;
+  el.innerHTML=`<div class="av ${avC(d.status)}">${d.init}</div>
+  <div style="flex:1;min-width:0"><div class="dn">${d.name}</div><div class="dr">${d.route}</div></div>
+  <div class="sb-wrap"><div class="sb-val" style="color:${SC(d.score)}">${d.score}</div>
+  <div class="sb-t"><div class="sb-f" style="width:${d.score}%;background:${SC(d.score)}"></div></div></div>
+  <span class="chip ${cC(d.status)}">${cL(d.status)}</span>`;
+  if(onClick)el.onclick=()=>onClick(d,el);
+  return el;
+}
+
+function aItem(a){
+  const el=document.createElement('div');
+  el.className=`ai ${a.t}`;
+  el.innerHTML=`<div class="ai-d ${a.t}"></div><div><div class="ai-txt">${a.msg}</div><div class="ai-time">${a.time}</div></div>`;
+  return el;
+}
+
+// ── RENDER ───────────────────────────────────────────────────────────────────
+function renderDash(){
+  const d=document.getElementById('dl-dash');d.innerHTML='';
+  DR.slice(0,5).forEach(r=>d.appendChild(drow(r)));
+  const a=document.getElementById('al-dash');a.innerHTML='';
+  ALS.slice(0,4).forEach(r=>a.appendChild(aItem(r)));
+  document.getElementById('mv-act').textContent=DR.length;
+  document.getElementById('mv-avg').textContent=Math.round(DR.reduce((s,d)=>s+d.score,0)/DR.length);
+}
+
+function renderMon(){
+  const el=document.getElementById('dl-mon');el.innerHTML='';
+  DR.forEach(d=>el.appendChild(drow(d,(d,row)=>showDet(d,row))));
+}
+
+function showDet(d,row){
+  document.querySelectorAll('.drow').forEach(r=>r.classList.remove('sel'));
+  row.classList.add('sel');
+  const pct=Math.round(d.km/d.total*100);
+  const stMsg=d.status==='c'?'Protokol darurat aktif. Kendaraan diperintahkan berhenti. Supervisor dan call center dihubungi otomatis.':
+    d.status==='w'?'Peringatan level aktif. Supervisor dinotifikasi. Rekomendasi istirahat ditampilkan di navigator.':
+    'Kondisi optimal. Perjalanan berlanjut normal. Sistem memantau setiap 30 detik.';
+  const stBg=d.status==='c'?'rgba(239,68,68,.08)':d.status==='w'?'rgba(245,158,11,.08)':'rgba(34,197,94,.08)';
+  const stBd=d.status==='c'?'rgba(239,68,68,.25)':d.status==='w'?'rgba(245,158,11,.25)':'rgba(34,197,94,.25)';
+  const stTx=d.status==='c'?'#fca5a5':d.status==='w'?'#fcd34d':'#86efac';
+  document.getElementById('det-body').innerHTML=`
+  <div class="det-wrap">
+    <div class="det-top">
+      <svg width="82" height="82" viewBox="0 0 82 82">
+        <path d="M12 57 A29 29 0 1 1 70 57" stroke="rgba(255,255,255,.1)" stroke-width="10" fill="none" stroke-linecap="round"/>
+        <path d="M12 57 A29 29 0 ${d.score>=50?1:0} 1 ${12+58*Math.cos(Math.PI*(1-d.score/100))} ${57-58*Math.sin(Math.PI*(1-d.score/100))}" stroke="${SC(d.score)}" stroke-width="10" fill="none" stroke-linecap="round"/>
+        <text x="41" y="49" text-anchor="middle" font-size="20" font-weight="700" fill="${SC(d.score)}">${d.score}</text>
+        <text x="41" y="61" text-anchor="middle" font-size="9" fill="#8FA4BC">fatigue</text>
+      </svg>
+      <div>
+        <div style="font-size:16px;font-weight:700;color:#fff">${d.name}</div>
+        <div style="font-size:11px;color:var(--muted);margin:4px 0">${d.route}</div>
+        <span class="chip ${cC(d.status)}">${cL(d.status)}</span>
+      </div>
+    </div>
+    <div class="vitals">
+      <div class="vit"><div class="vit-v">${d.hr}</div><div class="vit-u">bpm</div><div class="vit-l">Heart Rate</div></div>
+      <div class="vit"><div class="vit-v">${d.spo2}</div><div class="vit-u">%</div><div class="vit-l">SpO₂</div></div>
+      <div class="vit"><div class="vit-v">${d.hrv}</div><div class="vit-u">ms</div><div class="vit-l">HRV</div></div>
+    </div>
+    <div class="prog-row">
+      <div class="prog-lbl"><span>Progress rute</span><span>${d.km} / ${d.total} km — ${pct}%</span></div>
+      <div class="prog-t"><div class="prog-f" style="width:${pct}%"></div></div>
+    </div>
+    <div class="alert-box" style="background:${stBg};border:1px solid ${stBd};color:${stTx}">${stMsg}</div>
+  </div>`;
+}
+
+function renderAlerts(f='all'){
+  const el=document.getElementById('al-full');el.innerHTML='';
+  (f==='all'?ALS:ALS.filter(a=>a.t===f)).forEach(a=>el.appendChild(aItem(a)));
+}
+
+function ftab(f,el){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  el.classList.add('on');renderAlerts(f);
+}
+
+function renderRoutes(){
+  const el=document.getElementById('rl');el.innerHTML='';
+  ROUTES.forEach((r,i)=>{
+    const d=document.createElement('div');
+    d.className='ri'+(i===0?' on':'');
+    const nc=r.risk==='c'?'#fca5a5':r.risk==='w'?'#fcd34d':'#86efac';
+    d.innerHTML=`<div class="ri-top"><span class="ri-n">${r.name}</span><span class="chip ${cC(r.risk)}">${cL(r.risk)}</span></div>
+    <div class="ri-d">${r.dist} · ${r.dur} · ${r.driver} (Score: ${r.score})</div>
+    <div class="ri-note" style="color:${nc}">${r.note}</div>`;
+    d.onclick=()=>{document.querySelectorAll('.ri').forEach(x=>x.classList.remove('on'));d.classList.add('on')};
+    el.appendChild(d);
+  });
+}
+
+function goPage(id,el,title){
+  document.querySelectorAll('.ni').forEach(n=>n.classList.remove('on'));
+  el.classList.add('on');
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.getElementById('pg-'+id).classList.add('on');
+  document.getElementById('ptitle').textContent=title;
+}
+
+// ── CLOCK ────────────────────────────────────────────────────────────────────
+setInterval(()=>{
+  const n=new Date();
+  document.getElementById('clk').textContent=
+    [n.getHours(),n.getMinutes(),n.getSeconds()].map(v=>String(v).padStart(2,'0')).join(':');
+},1000);
+
+// ── LIVE UPDATES ─────────────────────────────────────────────────────────────
+setInterval(()=>{
+  DR.forEach(d=>{
+    d.score=Math.max(18,Math.min(95,d.score+(Math.random()>.5?1:-1)*Math.floor(Math.random()*3)));
+    d.status=d.score>=85?'c':d.score>=50?'w':'s';
+    d.hr=Math.max(62,Math.min(108,d.hr+(Math.random()>.5?1:-1)));
+  });
+  renderDash();renderMon();
+},4500);
+
+// ── CHARTS ───────────────────────────────────────────────────────────────────
+function mkTrend(base,noise){
+  let v=base;
+  return Array.from({length:13},()=>{v=Math.max(15,Math.min(95,v+(Math.random()-.45)*noise));return Math.round(v)});
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  renderDash();renderMon();renderAlerts();renderRoutes();
+
+  const gc='rgba(255,255,255,.06)',tc='#8FA4BC';
+  const L13=Array.from({length:13},(_,i)=>i*5+'m');
+  const SERIES=[
+    {lbl:'Ahmad S.',data:mkTrend(55,8),color:'#F59E0B',dash:[]},
+    {lbl:'Cahya R.',data:mkTrend(82,5),color:'#EF4444',dash:[5,3]},
+    {lbl:'Budi P.',data:mkTrend(30,7),color:'#22C55E',dash:[]},
+    {lbl:'Fajar M.',data:mkTrend(65,9),color:'#F97316',dash:[3,3]},
+  ];
+
+  // Trend
+  new Chart(document.getElementById('cTrend'),{type:'line',data:{labels:L13,datasets:SERIES.map(s=>({
+    label:s.lbl,data:s.data,borderColor:s.color,borderDash:s.dash,borderWidth:2,
+    tension:.4,pointRadius:3,pointBackgroundColor:s.color,fill:false
+  }))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{y:{min:0,max:100,grid:{color:gc},ticks:{color:tc,font:{size:10}},title:{display:true,text:'Score',color:tc,font:{size:10}}},
+    x:{grid:{color:'rgba(255,255,255,.03)'},ticks:{color:tc,font:{size:10}}}}}});
+  const tl=document.getElementById('legTrend');
+  SERIES.forEach(s=>{const sp=document.createElement('span');sp.className='leg';
+    sp.innerHTML=`<svg class="leg-line" width="20" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="${s.color}" stroke-width="2" stroke-dasharray="${s.dash.join(' ')}"/></svg>${s.lbl}`;
+    tl.appendChild(sp);});
+
+  // Dist donut
+  new Chart(document.getElementById('cDist'),{type:'doughnut',data:{
+    labels:['Aman','Waspada','Kritis'],
+    datasets:[{data:[12,3,1],backgroundColor:['#22C55E','#F59E0B','#EF4444'],borderWidth:0,borderRadius:4,hoverOffset:5}]
+  },options:{responsive:true,maintainAspectRatio:false,cutout:'72%',plugins:{legend:{display:false}}}});
+  const dl=document.getElementById('legDist');
+  [['#22C55E','Aman (12)'],['#F59E0B','Waspada (3)'],['#EF4444','Kritis (1)']].forEach(([c,l])=>{
+    const s=document.createElement('span');s.className='leg';
+    s.innerHTML=`<span class="leg-sq" style="background:${c}"></span>${l}`;dl.appendChild(s);});
+
+  // Bio
+  new Chart(document.getElementById('cBio'),{type:'line',data:{labels:['06:00','08:00','10:00','12:00','14:00','16:00','18:00'],datasets:[
+    {label:'Ahmad S.',data:[30,42,55,60,65,70,72],borderColor:'#F59E0B',borderWidth:2,tension:.4,fill:false,pointRadius:3,pointBackgroundColor:'#F59E0B'},
+    {label:'Cahya R.',data:[35,50,65,75,82,87,90],borderColor:'#EF4444',borderDash:[5,3],borderWidth:2,tension:.4,fill:false,pointRadius:3,pointBackgroundColor:'#EF4444'},
+    {label:'Budi P.',data:[25,28,30,33,32,35,30],borderColor:'#22C55E',borderWidth:2,tension:.4,fill:false,pointRadius:3,pointBackgroundColor:'#22C55E'},
+    {label:'Deni H.',data:[28,32,40,43,45,48,46],borderColor:'#3B82F6',borderDash:[3,3],borderWidth:2,tension:.4,fill:false,pointRadius:3,pointBackgroundColor:'#3B82F6'},
+  ]},options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{position:'bottom',labels:{color:tc,font:{size:10},boxWidth:10,padding:14,usePointStyle:true}}},
+    scales:{y:{min:0,max:100,grid:{color:gc},ticks:{color:tc,font:{size:10}}},
+    x:{grid:{color:'rgba(255,255,255,.03)'},ticks:{color:tc,font:{size:10}}}}}});
+
+  // Alert bar
+  new Chart(document.getElementById('cAlert'),{type:'bar',data:{labels:['Sen','Sel','Rab','Kam','Jum','Sab','Min'],datasets:[
+    {label:'Kritis',data:[2,1,3,0,1,2,3],backgroundColor:'rgba(239,68,68,.75)',borderRadius:3,borderSkipped:false},
+    {label:'Waspada',data:[4,3,5,2,3,4,3],backgroundColor:'rgba(245,158,11,.75)',borderRadius:3,borderSkipped:false},
+    {label:'Informasi',data:[5,4,3,6,4,3,2],backgroundColor:'rgba(59,130,246,.75)',borderRadius:3,borderSkipped:false},
+  ]},options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{position:'bottom',labels:{color:tc,font:{size:10},boxWidth:10,padding:14}}},
+    scales:{x:{stacked:true,grid:{display:false},ticks:{color:tc,font:{size:10}}},
+    y:{stacked:true,grid:{color:gc},ticks:{color:tc,font:{size:10}}}}}});
+
+  // Impact horizontal bar
+  new Chart(document.getElementById('cImpact'),{type:'bar',data:{
+    labels:['Kecelakaan kerja','Konsumsi BBM','Emisi CO₂','Downtime armada'],
+    datasets:[
+      {label:'Sebelum SIMFAS',data:[100,100,100,100],backgroundColor:'rgba(239,68,68,.6)',borderRadius:4,borderSkipped:false},
+      {label:'Target SIMFAS',data:[35,85,80,75],backgroundColor:'rgba(34,197,94,.6)',borderRadius:4,borderSkipped:false},
+    ]
+  },options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${c.raw}%`}}},
+    scales:{x:{min:0,max:110,grid:{color:gc},ticks:{color:tc,font:{size:10},callback:v=>v+'%'}},
+    y:{grid:{display:false},ticks:{color:tc,font:{size:10}}}}}});
+  const il=document.getElementById('legImpact');
+  [['rgba(239,68,68,.6)','Sebelum SIMFAS'],['rgba(34,197,94,.6)','Target SIMFAS']].forEach(([c,l])=>{
+    const s=document.createElement('span');s.className='leg';
+    s.innerHTML=`<span class="leg-sq" style="background:${c}"></span>${l}`;il.appendChild(s);});
+
+  // 12-month sim
+  new Chart(document.getElementById('cSim'),{type:'line',data:{
+    labels:Array.from({length:12},(_,i)=>'Bln '+(i+1)),
+    datasets:[
+      {label:'Tanpa SIMFAS',data:[72,68,75,71,69,73,70,74,68,71,73,72],borderColor:'#EF4444',borderDash:[5,3],borderWidth:2,tension:.4,fill:false,pointRadius:3,pointBackgroundColor:'#EF4444'},
+      {label:'Dengan SIMFAS',data:[72,65,58,52,46,41,37,34,32,30,28,27],borderColor:'#22C55E',borderWidth:2.5,tension:.4,fill:false,pointRadius:4,pointBackgroundColor:'#22C55E'},
+    ]
+  },options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{y:{min:0,max:100,grid:{color:gc},ticks:{color:tc,font:{size:10}},title:{display:true,text:'Avg Fatigue Score',color:tc,font:{size:10}}},
+    x:{grid:{color:'rgba(255,255,255,.03)'},ticks:{color:tc,font:{size:10}}}}}});
+  const sl=document.getElementById('legSim');
+  [['#EF4444','Tanpa SIMFAS',[5,3]],['#22C55E','Dengan SIMFAS',[]]].forEach(([c,l,d])=>{
+    const s=document.createElement('span');s.className='leg';
+    s.style.display='flex';s.style.alignItems='center';s.style.gap='5px';
+    s.innerHTML=`<svg class="leg-line" width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="${c}" stroke-width="2" stroke-dasharray="${d.join(' ')}"/></svg><span style="font-size:11px;color:var(--muted)">${l}</span>`;
+    sl.appendChild(s);});
+});
+
+// ── SPLASH ───────────────────────────────────────────────────────────────────
+const msgs=['Menginisialisasi sistem...','Menghubungkan sensor armada...','Memuat AI Engine...','Membaca data biometrik...','SIMFAS siap!'];
+const fill=document.getElementById('lfill');
+const lbl=document.getElementById('slbl');
+let pct=0,mi=0;
+const interval=setInterval(()=>{
+  pct+=1.4;
+  fill.style.width=Math.min(pct,100)+'%';
+  mi=Math.min(Math.floor(pct/20),msgs.length-1);
+  lbl.textContent=msgs[mi];
+  if(pct>=100){
+    clearInterval(interval);
+    setTimeout(()=>{
+      document.getElementById('splash').classList.add('out');
+      document.getElementById('approot').style.opacity='1';
+      setTimeout(()=>document.getElementById('splash').remove(),600);
+    },300);
+  }
+},30);
+</script>
+</body>
+</html>
